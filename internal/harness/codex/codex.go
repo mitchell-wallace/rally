@@ -271,6 +271,10 @@ func runCodexCommand(cmd *exec.Cmd, logPath string, onStart func(pid int), onSes
 	scanErr := make(chan error, 1)
 	go func() {
 		scanner := bufio.NewScanner(stdout)
+		// Match scanCodexEvents: a single codex --json event can exceed
+		// bufio's 64 KB default (e.g. a large command output), and an
+		// ErrTooLong here stops the drain and wedges codex on a full pipe.
+		scanner.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if _, err := io.WriteString(&buf, line+"\n"); err != nil {
